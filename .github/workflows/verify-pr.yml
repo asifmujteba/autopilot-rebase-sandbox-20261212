@@ -1,0 +1,17 @@
+name: Verify proposed change
+on:
+  pull_request:
+    branches:
+      - 'amujteba/strict-base-20261212'
+permissions:
+  contents: read
+jobs:
+  check:
+    name: test-rebased-change
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: python3 -m unittest discover -s tests -v

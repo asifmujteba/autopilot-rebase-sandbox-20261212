@@ -1,0 +1,16 @@
+name: Verify fixture
+on:
+  push:
+    branches:
+      - 'amujteba/strict-base-20261212'
+      - 'amujteba/strict-topic-20261212'
+permissions:
+  contents: read
+jobs:
+  check:
+    name: verify-fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: python3 -m unittest discover -s tests -v
