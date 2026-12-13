@@ -1,0 +1,45 @@
+name: Verify protected merge fixture
+on:
+  push:
+    branches: ['amujteba/merge-gate-base-20261213']
+  pull_request:
+    branches: ['amujteba/merge-gate-base-20261213']
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  verify:
+    name: verify-merge-fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Wait for owner review of this revision
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 900))
+          approved() {
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" --paginate |
+              jq -s -e --arg head "$EXPECTED_HEAD" --arg owner "$REPOSITORY_OWNER" '
+                [.[][] | select(.user.type == "User" and .user.login == $owner and .commit_id == $head)
+                       | select(.state == "APPROVED" or .state == "DISMISSED" or .state == "CHANGES_REQUESTED")]
+                | last | .state == "APPROVED"' >/dev/null
+          }
+          until approved; do
+            if (( SECONDS >= deadline )); then echo "::error::Timed out awaiting owner review"; exit 1; fi
+            sleep 10
+          done
+          echo "The owner reviewed this revision. Keeping the check pending for two minutes."
+          sleep 120
+          approved
+      - name: Test the selected revision
+        run: python3 -m unittest discover -s tests -v
